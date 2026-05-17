@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>일차함수 탐구 도구 — y = ax + b</title>
+<style>
+  :root {
+    --bg: #FAF6F0;
+    --card: #FFFFFF;
+    --ink: #2C2A26;
+    --ink-soft: #6B6660;
+    --line: #C8553D;
+    --line-soft: rgba(200, 85, 61, 0.12);
+    --b-color: #2E5A87;
+    --b-soft: rgba(46, 90, 135, 0.12);
+    --x-color: #5D8C4A;
+    --grid: #ECE6DC;
+    --grid-major: #C8C2B8;
+    --border: #E0DAD0;
+    --shadow: 0 4px 20px rgba(60, 50, 40, 0.06);
+    --radius: 16px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo',
+                 'Pretendard', 'Pretendard Variable', 'Malgun Gothic',
+                 '맑은 고딕', sans-serif;
+    background: var(--bg);
+    background-image:
+      radial-gradient(at 15% 20%, rgba(200, 85, 61, 0.04) 0px, transparent 50%),
+      radial-gradient(at 85% 80%, rgba(46, 90, 135, 0.04) 0px, transparent 50%);
+    color: var(--ink);
+    min-height: 100vh;
+    padding: 24px;
+    line-height: 1.6;
+  }
+
+  .app { max-width: 1280px; margin: 0 auto; }
+
+  header {
+    text-align: center;
+    margin-bottom: 28px;
+    padding: 16px 0;
+  }
+
+  .logo-mark {
+    display: inline-block;
+    font-family: 'JetBrains Mono', 'Courier New', monospace;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    color: var(--ink-soft);
+    margin-bottom: 12px;
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--card);
+  }
+
+  h1 {
+    font-size: 2.1rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin-bottom: 6px;
+  }
+
+  h1 .accent {
+    font-family: 'JetBrains Mono', 'Courier New', monospace;
+    color: var(--line);
+  }
+
+  .subtitle {
+    color: var(--ink-soft);
+    font-size: 1rem;
+  }
+
+  main {
+    display: grid;
+    grid-template-columns: 1fr 400px;
+    gap: 24px;
+    align-items: start;
+  }
+
+  @media (max-width: 960px) {
+    main { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 24px;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+  }
+
+  .graph-panel {
+    aspect-ratio: 1 / 1;
+    max-height: 78vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .graph-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    flex: 1;
+  }
+
+  /* Equation Display */
+  .equation-display {
+    background: linear-gradient(135deg, #FDFBF7 0%, #F5EFE5 100%);
+    border-radius: 12px;
+    padding: 24px 20px;
+    text-align: center;
+    margin-bottom: 24px;
+    border: 1.5px solid var(--border);
+    position: relative;
+  }
+
+  .equation-display::before {
+    content: '식';
+    position: absolute;
+    top: 10px;
+    left: 14px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--ink-soft);
+    opacity: 0.6;
+  }
+
+  .equation {
+    font-family: 'JetBrains Mono', 'Courier New', monospace;
+    font-size: 2rem;
+    font-weight: 600;
+    color: var(--ink);
+    letter-spacing: 0.02em;
+    line-height: 1.2;
+  }
+
+  .var-a {
+    background: var(--line-soft);
+    padding: 2px 8px;
+    border-radius: 6px;
+    color: var(--line);
+    display: inline-block;
+    transition: transform 0.15s;
+  }
+
+  .var-b {
+    background: var(--b-soft);
+    padding: 2px 8px;
+    border-radius: 6px;
+    color: var(--b-color);
+    display: inline-block;
+    transition: transform 0.15s;
+  }
+
+  .var-a.bump, .var-b.bump { transform: scale(1.08); }
+
+  /* Sliders */
+  .control-group { margin-bottom: 18px; }
+
+  .control-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 10px;
+  }
+
+  .control-name {
+    font-weight: 600;
+    font-size: 0.95rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .control-name::before {
+    content: '';
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+
+  .control-name.a::before { background: var(--line); }
+  .control-name.b::before { background: var(--b-color); }
+
+  .control-name.a { color: var(--line); }
+  .control-name.b { color: var(--b-color); }
+
+  .control-value {
+    font-family: 'JetBrains Mono', 'Courier New', monospace;
+    font-weight: 700;
+    font-size: 1.2rem;
+  }
+
+  .control-value.a { color: var(--line); }
+  .control-value.b { color: var(--b-color); }
+
+  input[type="range"] {
+    width: 100%;
+    height: 8px;
+    background: var(--bg);
+    border-radius: 4px;
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    transition: opacity 0.2s;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 24px;
+    height: 24px;
+    background: var(--card);
+    border: 3px solid var(--line);
+    border-radius: 50%;
+    cursor: grab;
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 2px 6px rgba(200, 85, 61, 0.3);
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+    background: var(--card);
+    border: 3px solid var(--line);
+    border-radius: 50%;
+    cursor: grab;
+    box-shadow: 0 2px 6px rgba(200, 85, 61, 0.3);
+  }
+
+  input[type="range"]:active::-webkit-slider-thumb {
+    transform: scale(1.18);
+    cursor: grabbing;
+  }
+
+  input[type="range"].slider-b::-webkit-slider-thumb {
+    border-color: var(--b-color);
+    box-shadow: 0 2px 6px rgba(46, 90, 135, 0.3);
+  }
+  input[type="range"].slider-b::-moz-range-thumb {
+    border-color: var(--b-color);
+    box-shadow: 0 2px 6px rgba(46, 90, 135, 0.3);
+  }
+
+  input[type="range"]:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  /* Mode Section */
+  .mode-section {
+    margin-top: 24px;
+    padding-top: 22px;
+    border-top: 1px solid var(--border);
+  }
+
+  .section-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--ink-soft);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-bottom: 14px;
+  }
+
+  .mode-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .mode-btn {
+    background: var(--bg);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-family: inherit;
+    font-size: 0.95rem;
+    color: var(--ink);
+    cursor: pointer;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    transition: all 0.2s;
+  }
+
+  .mode-btn:hover:not(.active) {
+    border-color: var(--ink-soft);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(60, 50, 40, 0.06);
+  }
+
+  .mode-btn.active {
+    background: var(--ink);
+    color: var(--card);
+    border-color: var(--ink);
+  }
+
+  .mode-btn.active .mode-sub { color: rgba(255,255,255,0.7); }
+
+  .mode-icon {
+    font-size: 1.4rem;
+    flex-shrink: 0;
+    width: 32px;
+    text-align: center;
+  }
+
+  .mode-name { font-weight: 600; }
+  .mode-sub { font-size: 0.78rem; opacity: 0.7; margin-top: 2px; }
+
+  .info-box {
+    margin-top: 18px;
+    padding: 14px 16px;
+    background: var(--bg);
+    border-radius: 12px;
+    border-left: 3px solid var(--line);
+    font-size: 0.9rem;
+    line-height: 1.55;
+  }
+
+  .info-box.b-mode { border-left-color: var(--b-color); }
+
+  .info-box strong { font-weight: 700; }
+
+  .reset-btn {
+    margin-top: 16px;
+    width: 100%;
+    background: transparent;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+    font-family: inherit;
+    font-size: 0.9rem;
+    color: var(--ink-soft);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .reset-btn:hover {
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+
+  /* SVG Styles */
+  .grid-line { stroke: var(--grid); stroke-width: 1; }
+  .grid-line.major { stroke: var(--grid-major); }
+  .axis { stroke: var(--ink); stroke-width: 1.5; }
+  .arrow { fill: var(--ink); }
+  .axis-label {
+    font-family: 'JetBrains Mono', 'Courier New', monospace;
+    font-size: 11px;
+    fill: var(--ink-soft);
+  }
+  .axis-title {
+    font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    fill: var(--ink);
+  }
+  .function-line {
+    stroke: var(--line);
+    stroke-width: 3.5;
+    fill: none;
+    stroke-linecap: round;
+    transition: all 0.15s ease-out;
+  }
+  .y-intercept-point {
+    fill: var(--b-color);
+    stroke: var(--card);
+    stroke-width: 2.5;
+    filter: drop-shadow(0 1px 3px rgba(46, 90, 135, 0.3));
+  }
+  .x-intercept-point {
+    fill: var(--x-color);
+    stroke: var(--card);
+    stroke-width: 2.5;
+    filter: drop-shadow(0 1px 3px rgba(93, 140, 74, 0.3));
+  }
+  .intercept-label {
+    font-family: 'JetBrains Mono', 'Courier New', monospace;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .slope-triangle {
+    fill: var(--line-soft);
+    stroke: var(--line);
+    stroke-width: 1.5;
+    stroke-dasharray: 5 3;
+  }
+  .slope-label {
+    font-family: 'JetBrains Mono', 'Courier New', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    fill: var(--line);
+  }
+  .translation-arrow {
+    stroke: var(--b-color);
+    stroke-width: 2;
+    fill: none;
+    stroke-dasharray: 4 3;
+    marker-end: url(#arrowhead);
+  }
+
+  /* Footer hint */
+  .hint {
+    text-align: center;
+    margin-top: 24px;
+    color: var(--ink-soft);
+    font-size: 0.85rem;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <span class="logo-mark">MATH · GR 8 · LINEAR FUNCTIONS</span>
+    <h1>일차함수 탐구 도구 <span class="accent">y = ax + b</span></h1>
+    <p class="subtitle">슬라이더를 움직이며 그래프의 변화를 직접 관찰해 보세요</p>
+  </header>
+
+  <main>
+    <div class="panel graph-panel">
+      <svg class="graph-svg" viewBox="0 0 520 520" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L6,3 L0,6 Z" fill="var(--b-color)" />
+          </marker>
+        </defs>
+        <g id="grid"></g>
+        <g id="axes"></g>
+        <g id="guides"></g>
+        <g id="function"></g>
+        <g id="markers"></g>
+      </svg>
+    </div>
+
+    <div class="panel">
+      <div class="equation-display">
+        <div class="equation" id="equation">
+          y = <span class="var-a" id="aChip">2</span>x + <span class="var-b" id="bChip">1</span>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <span class="control-name a">기울기 a</span>
+          <span class="control-value a" id="aValue">2.0</span>
+        </div>
+        <input type="range" id="sliderA" class="slider-a" min="-3" max="3" step="0.5" value="2">
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <span class="control-name b">y절편 b</span>
+          <span class="control-value b" id="bValue">1.0</span>
+        </div>
+        <input type="range" id="sliderB" class="slider-b" min="-5" max="5" step="0.5" value="1">
+      </div>
+
+      <button class="reset-btn" id="resetBtn">↺ 초기화 (a=2, b=1)</button>
+
+      <div class="mode-section">
+        <div class="section-title">🎯 탐구 모드</div>
+        <div class="mode-buttons">
+          <button class="mode-btn active" data-mode="free">
+            <span class="mode-icon">🔍</span>
+            <div>
+              <div class="mode-name">자유 탐구</div>
+              <div class="mode-sub">a와 b를 자유롭게 변화시키기</div>
+            </div>
+          </button>
+          <button class="mode-btn" data-mode="a">
+            <span class="mode-icon">📐</span>
+            <div>
+              <div class="mode-name">활동 ① 기울기 a 탐구</div>
+              <div class="mode-sub">b 고정 · a만 변화</div>
+            </div>
+          </button>
+          <button class="mode-btn" data-mode="b">
+            <span class="mode-icon">↕️</span>
+            <div>
+              <div class="mode-name">활동 ② y절편 b 탐구</div>
+              <div class="mode-sub">a 고정 · b만 변화</div>
+            </div>
+          </button>
+        </div>
+
+        <div class="info-box" id="infoBox">
+          💡 <strong>양쪽 슬라이더가 모두 활성화</strong>되어 있어요. 자유롭게 움직이며 식과 그래프의 관계를 살펴보세요.
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <p class="hint">🎓 모의수업용 일차함수 탐구 도구 · 비상(김원경) 교과서 단원 #3, #4 연계</p>
+</div>
+
+<script>
+// ============= State =============
+let a = 2, b = 1;
+let mode = 'free';
+
+// ============= SVG Constants =============
+const SVG_SIZE = 520;
+const PADDING = 30;
+const VIEW_MIN = -10, VIEW_MAX = 10;
+const VIEW_RANGE = VIEW_MAX - VIEW_MIN;
+const SCALE = (SVG_SIZE - 2 * PADDING) / VIEW_RANGE;
+const ORIGIN_X = SVG_SIZE / 2;
+const ORIGIN_Y = SVG_SIZE / 2;
+
+function toSvgX(x) { return ORIGIN_X + x * SCALE; }
+function toSvgY(y) { return ORIGIN_Y - y * SCALE; }
+
+function svg(tag, attrs = {}) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+
+function formatNum(n) {
+  return Number.isInteger(n) ? n.toString() : n.toFixed(1);
+}
+
+// ============= Initial SVG (drawn once) =============
+function initSvg() {
+  const grid = document.getElementById('grid');
+  const axes = document.getElementById('axes');
+
+  // Grid lines
+  for (let i = VIEW_MIN; i <= VIEW_MAX; i++) {
+    if (i === 0) continue;
+    const isMajor = i % 5 === 0;
+    grid.appendChild(svg('line', {
+      x1: toSvgX(i), y1: toSvgY(VIEW_MIN),
+      x2: toSvgX(i), y2: toSvgY(VIEW_MAX),
+      class: isMajor ? 'grid-line major' : 'grid-line'
+    }));
+    grid.appendChild(svg('line', {
+      x1: toSvgX(VIEW_MIN), y1: toSvgY(i),
+      x2: toSvgX(VIEW_MAX), y2: toSvgY(i),
+      class: isMajor ? 'grid-line major' : 'grid-line'
+    }));
+  }
+
+  // Axes
+  axes.appendChild(svg('line', {
+    x1: toSvgX(VIEW_MIN), y1: ORIGIN_Y,
+    x2: toSvgX(VIEW_MAX) + 8, y2: ORIGIN_Y,
+    class: 'axis'
+  }));
+  axes.appendChild(svg('line', {
+    x1: ORIGIN_X, y1: toSvgY(VIEW_MAX) - 8,
+    x2: ORIGIN_X, y2: toSvgY(VIEW_MIN),
+    class: 'axis'
+  }));
+
+  // Arrowheads on axes
+  const xArrow = svg('polygon', {
+    points: `${toSvgX(VIEW_MAX) + 8},${ORIGIN_Y} ${toSvgX(VIEW_MAX) + 2},${ORIGIN_Y - 5} ${toSvgX(VIEW_MAX) + 2},${ORIGIN_Y + 5}`,
+    class: 'arrow'
+  });
+  axes.appendChild(xArrow);
+  const yArrow = svg('polygon', {
+    points: `${ORIGIN_X},${toSvgY(VIEW_MAX) - 8} ${ORIGIN_X - 5},${toSvgY(VIEW_MAX) - 2} ${ORIGIN_X + 5},${toSvgY(VIEW_MAX) - 2}`,
+    class: 'arrow'
+  });
+  axes.appendChild(yArrow);
+
+  // Tick labels (every 2)
+  for (let i = VIEW_MIN + 2; i < VIEW_MAX; i += 2) {
+    if (i === 0) continue;
+    const xLabel = svg('text', {
+      x: toSvgX(i), y: ORIGIN_Y + 16, class: 'axis-label', 'text-anchor': 'middle'
+    });
+    xLabel.textContent = i;
+    axes.appendChild(xLabel);
+    const yLabel = svg('text', {
+      x: ORIGIN_X - 8, y: toSvgY(i) + 4, class: 'axis-label', 'text-anchor': 'end'
+    });
+    yLabel.textContent = i;
+    axes.appendChild(yLabel);
+  }
+
+  // Origin label
+  const oLabel = svg('text', {
+    x: ORIGIN_X - 8, y: ORIGIN_Y + 16, class: 'axis-label', 'text-anchor': 'end'
+  });
+  oLabel.textContent = 'O';
+  axes.appendChild(oLabel);
+
+  // Axis titles
+  const xTitle = svg('text', {
+    x: toSvgX(VIEW_MAX) + 6, y: ORIGIN_Y + 18, class: 'axis-title'
+  });
+  xTitle.textContent = 'x';
+  axes.appendChild(xTitle);
+  const yTitle = svg('text', {
+    x: ORIGIN_X + 10, y: toSvgY(VIEW_MAX) - 4, class: 'axis-title'
+  });
+  yTitle.textContent = 'y';
+  axes.appendChild(yTitle);
+}
+
+// ============= Render dynamic elements =============
+function render() {
+  const fn = document.getElementById('function');
+  const guides = document.getElementById('guides');
+  const markers = document.getElementById('markers');
+  fn.innerHTML = '';
+  guides.innerHTML = '';
+  markers.innerHTML = '';
+
+  // Slope triangle (mode a only)
+  if (mode === 'a' && Math.abs(a) > 0.01) {
+    const p1 = { x: 0, y: b };
+    const p2 = { x: 1, y: b };
+    const p3 = { x: 1, y: b + a };
+    guides.appendChild(svg('polygon', {
+      points: `${toSvgX(p1.x)},${toSvgY(p1.y)} ${toSvgX(p2.x)},${toSvgY(p2.y)} ${toSvgX(p3.x)},${toSvgY(p3.y)}`,
+      class: 'slope-triangle'
+    }));
+    // Labels
+    const runLabel = svg('text', {
+      x: (toSvgX(p1.x) + toSvgX(p2.x)) / 2,
+      y: toSvgY(p1.y) + (a >= 0 ? 16 : -6),
+      class: 'slope-label', 'text-anchor': 'middle'
+    });
+    runLabel.textContent = '+1';
+    markers.appendChild(runLabel);
+    const riseLabel = svg('text', {
+      x: toSvgX(p3.x) + 6,
+      y: (toSvgY(p2.y) + toSvgY(p3.y)) / 2 + 4,
+      class: 'slope-label', 'text-anchor': 'start'
+    });
+    riseLabel.textContent = `${a >= 0 ? '+' : ''}${formatNum(a)}`;
+    markers.appendChild(riseLabel);
+  }
+
+  // Translation arrow (mode b only)
+  if (mode === 'b' && Math.abs(b) > 0.1) {
+    // Show arrow from (0, 0) reference line position to (0, b)
+    const arr = svg('line', {
+      x1: toSvgX(0), y1: toSvgY(0),
+      x2: toSvgX(0), y2: toSvgY(b),
+      class: 'translation-arrow'
+    });
+    guides.appendChild(arr);
+    const tLabel = svg('text', {
+      x: toSvgX(0) + 10, y: toSvgY(b / 2) + 4,
+      class: 'intercept-label', fill: 'var(--b-color)', 'text-anchor': 'start'
+    });
+    tLabel.textContent = `위로 ${formatNum(b)}`;
+    if (b < 0) tLabel.textContent = `아래로 ${formatNum(Math.abs(b))}`;
+    markers.appendChild(tLabel);
+  }
+
+  // Function line
+  const y1 = a * VIEW_MIN + b;
+  const y2 = a * VIEW_MAX + b;
+  fn.appendChild(svg('line', {
+    x1: toSvgX(VIEW_MIN), y1: toSvgY(y1),
+    x2: toSvgX(VIEW_MAX), y2: toSvgY(y2),
+    class: 'function-line'
+  }));
+
+  // y-intercept point
+  if (b >= VIEW_MIN && b <= VIEW_MAX) {
+    markers.appendChild(svg('circle', {
+      cx: toSvgX(0), cy: toSvgY(b), r: 7,
+      class: 'y-intercept-point'
+    }));
+    const yLab = svg('text', {
+      x: toSvgX(0) - 10, y: toSvgY(b) - 10,
+      class: 'intercept-label', fill: 'var(--b-color)', 'text-anchor': 'end'
+    });
+    yLab.textContent = `(0, ${formatNum(b)})`;
+    markers.appendChild(yLab);
+  }
+
+  // x-intercept point
+  if (Math.abs(a) > 0.01) {
+    const xInt = -b / a;
+    if (xInt >= VIEW_MIN && xInt <= VIEW_MAX) {
+      markers.appendChild(svg('circle', {
+        cx: toSvgX(xInt), cy: toSvgY(0), r: 7,
+        class: 'x-intercept-point'
+      }));
+      const xLab = svg('text', {
+        x: toSvgX(xInt), y: toSvgY(0) + 22,
+        class: 'intercept-label', fill: 'var(--x-color)', 'text-anchor': 'middle'
+      });
+      xLab.textContent = `(${formatNum(xInt)}, 0)`;
+      markers.appendChild(xLab);
+    }
+  }
+
+  updateEquationDisplay();
+}
+
+// ============= Equation Display =============
+function updateEquationDisplay() {
+  const eq = document.getElementById('equation');
+  const aStr = formatNum(a);
+  const bAbsStr = formatNum(Math.abs(b));
+  const aChip = `<span class="var-a" id="aChip">${aStr}</span>`;
+  const bChip = `<span class="var-b" id="bChip">${bAbsStr}</span>`;
+
+  let html;
+  if (Math.abs(b) < 0.001) {
+    html = `y = ${aChip}x`;
+  } else if (b > 0) {
+    html = `y = ${aChip}x + ${bChip}`;
+  } else {
+    html = `y = ${aChip}x − ${bChip}`;
+  }
+  eq.innerHTML = html;
+
+  document.getElementById('aValue').textContent = aStr;
+  document.getElementById('bValue').textContent = formatNum(b);
+}
+
+// ============= Mode Switching =============
+function setMode(newMode) {
+  mode = newMode;
+  const sliderA = document.getElementById('sliderA');
+  const sliderB = document.getElementById('sliderB');
+  const infoBox = document.getElementById('infoBox');
+
+  if (mode === 'a') {
+    sliderA.disabled = false;
+    sliderB.disabled = true;
+    b = 1;
+    sliderB.value = 1;
+    infoBox.className = 'info-box';
+    infoBox.innerHTML = '📐 <strong>b = 1로 고정</strong>되어 있어요.<br>a 슬라이더를 움직이며 <strong>그래프의 기울어진 정도와 방향</strong>이 어떻게 변하는지 관찰해 보세요. 점선 삼각형은 "x가 1 증가할 때 y는 a만큼 변한다"를 보여줘요.';
+  } else if (mode === 'b') {
+    sliderA.disabled = true;
+    sliderB.disabled = false;
+    a = 1;
+    sliderA.value = 1;
+    infoBox.className = 'info-box b-mode';
+    infoBox.innerHTML = '↕️ <strong>a = 1로 고정</strong>되어 있어요.<br>b 슬라이더를 움직이며 그래프가 <strong>위·아래로 어떻게 평행이동</strong>하는지 관찰해 보세요. 점선 화살표가 이동량을 보여줘요.';
+  } else {
+    sliderA.disabled = false;
+    sliderB.disabled = false;
+    infoBox.className = 'info-box';
+    infoBox.innerHTML = '💡 <strong>양쪽 슬라이더가 모두 활성화</strong>되어 있어요. 자유롭게 움직이며 식과 그래프의 관계를 살펴보세요.';
+  }
+
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.mode === mode);
+  });
+
+  render();
+}
+
+// ============= Bump animation on slider change =============
+function bumpChip(which) {
+  const chip = document.getElementById(which === 'a' ? 'aChip' : 'bChip');
+  if (!chip) return;
+  chip.classList.remove('bump');
+  void chip.offsetWidth; // force reflow
+  chip.classList.add('bump');
+  setTimeout(() => chip.classList.remove('bump'), 150);
+}
+
+// ============= Event Listeners =============
+document.getElementById('sliderA').addEventListener('input', (e) => {
+  a = parseFloat(e.target.value);
+  render();
+  bumpChip('a');
+});
+
+document.getElementById('sliderB').addEventListener('input', (e) => {
+  b = parseFloat(e.target.value);
+  render();
+  bumpChip('b');
+});
+
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => setMode(btn.dataset.mode));
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  a = 2; b = 1;
+  document.getElementById('sliderA').value = 2;
+  document.getElementById('sliderB').value = 1;
+  setMode('free');
+});
+
+// ============= Init =============
+initSvg();
+render();
+</script>
+</body>
+</html>
